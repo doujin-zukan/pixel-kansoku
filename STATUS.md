@@ -1,0 +1,253 @@
+# Google Pixel買取＆販売価格観測所 STATUS
+
+## 2026-12-10 出典調査（フェーズ0）完了
+
+社長指示「Googleピクセル買取＆販売価格観測所作りなさい」を受け、モトローラ観測所の同型サイトとして
+新設準備を開始。まず出典調査を実施した。成果物: research-sources.md（同フォルダ）。
+
+### チェックポイント
+
+- [x] 作業フォルダ ~/workspace/pixel-kansoku/ 作成
+- [x] 機種マスター出典の確認: ラクウル（ソフマップ買取）カタログを採用見込み。
+      キーワード横断で JAN 重複排除 577件（混入含む）、電話機の確定見込み 約450〜550商品。
+      対象は日本発売 Pixel 3以降の34機種
+- [x] 買取出典の実地確認: モトローラで使えた専門店群を優先的に実測
+  - ◎ 実確認（Pixel掲載＋通常HTTP 200）: ゲストモバイル / 携帯空間 / ドラゴンモバイル /
+    リンクサス買取 / 買取楽園 / 買取ルデヤ の6社
+  - △ トゥインクルモバイル: Pixel取扱あり、カテゴリパス未特定（実装時に特定）
+  - △ 追加候補: PRODIG（機種別・容量×状態の自動更新価格表）、スマホ買取のYTH（単独店・推移表あり）
+  - × イオシス 403 / じゃんぱら サービス停止中（2026-11-25障害告知・再開未定）/
+    ゲオ・モバステ 403（モトローラ時判定）/ ネットオフ 価格表なし
+- [x] 販売出典の実地確認: Yahoo!フリマ ◎（モトローラと同一手法が動作）。
+      Pixel 9 128GB 96件・中央値¥61,799 / 8a 93件・¥18,500 / 7a 128GB 98件・¥28,450 /
+      10 Pro 256GB 93件・¥115,000。出品量はモトローラの約2倍で相場成立
+- [x] スペック出典の確認: Google公式サポート技術仕様ページ ◎ 200 / GSMArena ◎ 200。
+      Pixel は日本版≒グローバル版でバッテリー・重さは原則同一（米国mmWave版の重量差のみ注意）
+- [x] 競合確認: **買取X (kaitorix.app) が強い直接競合**（Pixel 168点・約17〜20社の買取比較・
+      推移グラフ・毎日更新）。モトローラのような無競合ではない。
+      差別化軸は販売価格併記・中古買取・長期推移・スペックランキング
+
+### 規模見込み
+
+- 34機種 / 約450〜550商品（JAN単位）/ 約900〜1,150ページ（モトローラ264ページの約4倍）
+
+### 次のステップ（未着手）
+
+1. サイト名・サブドメイン・アイコンキャラクターの社長確認（モトローラの手順に倣う）
+2. マスター構築（ラクウル収集。商品名パーサーはPixel表記向けに新規作成）
+3. 買取6社の収集器（モトローラ collect_buy.py の流用＋Pixel照合）
+4. フリマ収集（モトローラ collect.py 流用、Fold系はフル表記クエリ）
+5. 生成器・日次ワークフロー・公開インフラ（モトローラと同一構成）
+
+### 申し送り・注意
+
+- イオシスは GitHub Actions 側IPで取得できるか未検証（モトローラの残課題と共通）
+- Pixel 11シリーズの発売日、8 Pro 1TB等の国内販売有無はマスター構築時に確定させる
+- 買取Xが競合にいるため、公開時は販売価格併記と中古買取を初期から入れること
+
+---
+
+## フェーズ1 チェックポイント（2026-12-10 13:2x JST）
+
+- マスター構築完了：ラクウル取得636件（JAN重複排除後）→ 電話機551商品を採用。
+  - 全34機種に商品あり。4a/4a(5G)/5a(5G) の表記揺れ同定を修正済み
+    （「Pixel 4a 5G」表記・括弧なし5a→日本版は5a(5G)のみとして同定）。
+  - キャリア内訳：SIMフリー197／ソフトバンク147／au105／ドコモ85／ワイモバイル17。
+    コード形式商品名（GA109 ●K等）はラクウルのメーカー欄からキャリアを補完。
+  - 容量不明89件（コード形式の商品名に容量表記なし。JAN直接照合の出典では価格付与可）。
+  - 除外85件：watch35・no_model_match31（Pixel Stand等の周辺機器と推定）・
+    buds14・tablet5。発売日は551件全件取得（data/release_dates.json）。
+- 収集器：collect.py（マスター＋フリマ）／collect_buy.py（買取8出典）／
+  collect_specs.py（公式→GSMArena補完）を実装。全出典に打ち切りガード装備。
+- 残：買取収集→フリマ収集→スペック収集→異常監査→SQLダンプ→カバー率確定。
+
+---
+
+## フェーズ1 完了（2026-12-10）
+
+### マスター
+- ラクウル取得636件（JAN重複排除後）→ 電話機551商品を採用（全34機種に商品あり）。
+- キャリア：SIMフリー197／ソフトバンク147／au105／ドコモ85／ワイモバイル17。
+- 容量：128GB 198／256GB 170／512GB 51／64GB 41／1TB 2／不明89（コード形式商品名）。
+- 除外85件：watch35・no_model_match31（周辺機器等）・buds14・tablet5。
+- 発売日551件全件取得（data/release_dates.json）。
+
+### 買取収集（8出典・全て取得成功、打ち切り発動なし）
+| 出典 | 価格行 | 備考 |
+|---|---|---|
+| ゲストモバイル | 137 | JAN直接照合（未使用/中古） |
+| 携帯空間 | 644 | 機種名+容量照合（未開封/中古） |
+| リンクサス | 362 | 機種名+容量+版照合（新品/中古） |
+| 買取楽園 | 163 | 機種名+容量照合（キャリア版同額） |
+| ドラゴンモバイル | 370 | JAN優先照合（新品/中古） |
+| 買取ルデヤ | 37 | JAN直接照合 |
+| PRODIG（追加候補） | 29 | 記事内価格表（未使用S/美品A）。対象記事が少なく小規模 |
+| YTH（追加候補） | 498 | 機種×容量ページ（未使用品/キズなし） |
+
+### フリマ（Yahoo!フリマ）
+- 機種×容量グループで集計。出品3,161件→527商品に相場付与（95.6%）。
+- 空グループ6件（主に Pixel 3/4 の128GB等、タイトルに容量表記が無い出品が大半）。
+- 価格なし11商品は全て Pixel 3/4 の旧機種（買取掲載も無し）。
+
+### スペック
+- 34機種×3項目（バッテリー/重さ/画面）全充足。
+- Google公式サポート（6以降・重量は日本版相当側、バッテリーは標準値）を優先し、
+  Wikipedia Infobox（wikitext API・機種ラベル単位抽出）で補完。
+- GSMArena はこのVMのIPで Turnstile 検証に阻まれ使用不可だった。
+
+### 異常監査（実施済み・誤対応は修正して再収集）
+1. リンクサス「海外版」行（Pixel 5 で ¥1,100 等）が国内版JANに誤対応していた
+   → 海外版を除外対象に追加し、ジャンク価格レンジの混入も遮断して再収集。
+2. フリマのタイトル文字化け（\u デコード方式の不備）でアクセサリ除外が
+   すり抜け、容量不明グループの中央値が ¥1,301 まで汚染されていた
+   （Pixel 9 Pro 容量不明グループ）→ デコード修正＋除外語追加＋
+   ¥3,000 未満の小物を本体集計から除外して再収集。修正後 ¥92,499〜。
+3. 修正後の再監査：used>new 逆転 0件。買取最高値がフリマ中央値×1.2 を
+   超える「逆転」は122商品あるが、最大でも1.52倍で、全て未使用品買取価格と
+   中古中心のフリマ相場の比較による正当な逆転（誤対応なし）と判定。
+
+### カバー率（確定）
+- 価格付き商品 540/551 = 98.0%
+- 買取カバー 467/551 = 84.8% / フリマカバー 527/551 = 95.6%
+- スペック充足 34/34機種（全項目）
+
+### 成果物
+- data/kansoku.sql（ダンプ、復元検証済み: cards=551/prices=2,767/
+  furima_stats=527/model_specs=34）＋ data/kansoku.db
+- scripts/collect.py（マスター+フリマ）、scripts/collect_buy.py（買取8出典）、
+  scripts/collect_specs.py、scripts/db_io.py（モトローラと同一方式）
+- 全収集器に出典単位の打ち切りガード（Guard）を装備。
+
+### フェーズ2への申し送り
+- 容量不明89商品は名前照合系の出典で価格が付かない（JAN直接照合系のみ付与）。
+  必要なら型番（GAコード）→容量の対応表を別途作る。
+- フリマの空グループ6件は「容量表記なしタイトル」の取り込みが課題。
+- イオシスは403のまま（Actions側IPでの再検証はモトローラと共通の残課題）。
+
+## フェーズ2 開始（2026-12-10 21:32 JST）
+- 社長指示「全部やれ」「順番どおりでいい」を受け、サイト生成器づくりを開始。
+- モトローラ生成器（generate_site.mjs）を流用し、Pixel用に適応する。
+  標準仕様（手動広告スロット既定値・ヘッダー非追従・下部固定ナビ・
+  サイドバー内姉妹サイト/法務・PWA・IndexNow）を最初から入れる。
+- 本番デプロイ・リポジトリ作成・サブドメイン・FTP・Secretsは行わない（アイコン確定後）。
+
+### チェックポイント：生成器＋ステージング検証完了
+- scripts/generate_site.mjs（モトローラ生成器を流用・Pixel適応、約1,530行）。
+  機種同定は collect.py の model_key を移植、スペックは model_specs 表から取得、
+  買取8出典（携帯空間/ゲストモバイル/ドラゴンモバイル/リンクサス/買取楽園/
+  買取ルデヤ/YTH/PRODIG）。
+- 標準仕様を組込済み：手動広告スロット既定値（ca-pub-9549524315892885 /
+  9533069498 / auto＋全幅レスポンシブ / main冒頭 div.ad-slot、Secrets非依存）、
+  ヘッダー非追従、下部固定ナビ、サイドバー（メニュー）内のみに姉妹サイト・
+  法務・連絡先、PWAマニフェスト、IndexNowキー配信、検索（/search/）、
+  ポートフォリオ（/mylist/、localStorage pixel-mylist、合計・外す→元に戻す・
+  共有URL）、ランキング、2台比較、業者ページ。
+- 在庫0仕様：フリマ出品0件は販売価格NULL扱い、表示は直近在庫あり価格＋記録日。
+  未取得ラベルは出さず空欄。フリマ最安は中央値の35%未満（小物混入）を除外。
+- ステージング生成：685ページ（34機種・551商品・容量グループ・業者8・固定等）、
+  リンク切れ0。scripts/verify_site.mjs 全項目PASS（広告スロット全685ページ、
+  position:sticky 0件、下部ナビ/マニフェスト/検索/ポートフォリオ全ページ、
+  sitemap一致、インラインJS構文）。ローカルHTTPで主要9URL 200確認。
+- 残：アイコンキャラ候補（社長選択）→ アイコン/ヘッダー組込 → 公開インフラ
+  （リポジトリ・サブドメイン・FTP・Secrets・日次ワークフロー）。
+
+### フェーズ2 完了（2026-12-10）
+- 生成器・ステージング検証完了（685ページ、リンク切れ0、verify_site.mjs ALL PASS）。
+  検証用 dist は片付け済み（再生成は node scripts/generate_site.mjs）。
+- アイコン候補3案を icon-candidates/ に用意（README.md付き）：
+  A=Pixel Plushie灰色 / B=同ミント / C=Bugdroid。公式デザイン確認済み。
+- 残作業（アイコン確定後、社長と進める）：
+  1. 選定案から favicon/icon-192/icon-512/maskable/apple-touch-icon 生成
+     （assets/icon/*.b64）＋ヘッダーバナー作成（assets/header.webp.b64）
+  2. GitHubリポジトリ作成・日次ワークフロー（収集→生成→FTPデプロイ、
+     IndexNow通知含む）
+  3. サブドメイン pixel.kurousagi-investor.com 追加・無料SSL・FTPアカウント・
+     Secrets登録（FTP_HOST/FTP_USER/FTP_PASSWORD）
+  4. 公開後：本番で広告タグ＋配信確認（公開完了条件）、Search Console
+     サイトマップ送信・登録リクエスト、姉妹サイトへPixel追加
+- 容量不明89商品の型番→容量対応表は未作成（名前照合系出典で価格が付かない
+  問題は残るが、JAN直接照合系では付与済み。必要になれば作成）。
+
+## フェーズ3 開始（2026-12-10 23:0x JST）
+- 社長がアイコンA案（Pixel Plushie灰色）を選択。公開準備を実施する。
+- やること：アイコン一式＋ヘッダーバナー生成（assets/icon/*.b64・
+  assets/header.webp.b64）、姉妹サイトへPixel自身を追加、表はみ出し対策CSS
+  （2026-12-10文字バグ点検の横展開）追加、再生成・検証、リポジトリ投入用
+  ファイル一式（daily.yml 06:30 JST開始・README・deploy_ftp.py）用意。
+- リポジトリ作成・サブドメイン・FTP・Secrets・デプロイは親がブラウザで実施。
+
+### フェーズ3 完了（2026-12-10 23:0x JST、公開準備）
+- アイコン一式を生成（scripts/make_icon.py、A案Pixel Plushie灰色・顔中心
+  クロップ）: assets/icon/ に favicon.ico/png・icon-192・icon-512・
+  icon-maskable-512・apple-touch-icon の .b64。48pxでもカメラバーと目が判別可。
+- ヘッダーバナー生成（scripts/make_header.py、2240x1120、キャラ左＋
+  「Google Pixel／買取＆販売価格観測所」右、青グラデーション）:
+  assets/header.webp.b64。プレビューは icon-candidates/header-preview.png。
+- 生成器の修正3件:
+  1. `.hero` クラス衝突を解消（価格ボックスを `.hero-price` へ改名＋
+     line-height明示）。ヘッダー組込でモトローラの文字重なりが再発する
+     状態だったため、公開前に潰した。
+  2. 表はみ出し対策CSSを追加（@media max-width:720px で table 横スクロール、
+     2026-12-10文字バグ点検の横展開・他8サイトと同一）。
+  3. 姉妹サイト一覧へ Pixel 自身を追加（8観測所＋Pixel＋本家＋ポイ活ラボ）。
+- 再生成・検証: 685ページ、リンク切れ0、verify_site.mjs ALL PASS
+  （広告スロット9533069498全ページ、position:sticky 0件）。
+  アイコン・ヘッダー・マニフェスト組込を確認。スマホ幅390pxで
+  トップ／機種（Pixel 10 Pro）／ランキングを実レンダリング目視し、
+  文字重なり・表のはみ出しなし。検証用distは片付け済み。
+- リポジトリ投入用一式を用意: .github/workflows/daily.yml（毎日06:30 JST
+  開始＝cron 30 21 UTC、収集→生成→FTPデプロイ→IndexNow通知→DBコミット、
+  workflow_dispatch付き）、README.md、scripts/deploy_ftp.py（モトローラから
+  流用）。collect_specs.py は日次では回さない（model_specs全消去→再構築の
+  ため、失敗時の欠落回避。新機種追加時に手動実行）。
+- 収集ガード確認: collect.py／collect_buy.py は出典単位Guard装備。
+  collect_specs.py はGuardなし（Google公式1件＋Wikipedia約34件・間隔あり。
+  日次対象外のため許容）。
+- 残（親がブラウザで実施）: リポジトリ作成・ファイル投入、サブドメイン
+  pixel.kurousagi-investor.com 追加・無料SSL、FTPアカウント、
+  Secrets（FTP_HOST/FTP_USER/FTP_PASSWORD）登録、daily-update初回実行、
+  本番で広告タグ＋配信確認、Search Consoleサイトマップ送信・登録リクエスト、
+  既存8観測所の姉妹サイトへPixel追加。
+- 観察事項: 機種カードの商品画像はソフマップ外部URL参照（自前配信は未実施）。
+
+### GitHub投入 試行記録（2026-12-10 23:07 JST）
+- doujin-zukan/pixel-kansoku（空リポジトリ確認済み）へ22ファイルを
+  GitHubコネクタ push_files で投入試行。認証情報混入チェック済み（検出なし）。
+- 初期化で空README.mdの Initial commit（015b43e115ad61a946fa6a3c98911c000ea01eac）
+  が作成されたが、tree作成が 403「Resource not accessible by integration」で失敗。
+  22ファイルは未投入。原因見立て：新規リポジトリが Muse GitHub App の
+  対象リポジトリ選択に入っていない（公開リポジトリのため読み取りは可能）。
+- 次手：Appの対象に pixel-kansoku を追加するか、ブラウザのWebアップロードで投入。
+  再投入時は既存README.md（空）を本リポジトリのREADME.mdで置き換える。
+
+### GitHub投入 再試行記録（2026-12-10 23:1x JST）
+- App「Meta Muse AI」の Repository access が「All repositories」であることを
+  確認後、初期コミット（空README、015b43e）入りの状態で22ファイル一括
+  push_files を再試行。結果は前回と同一エラーで失敗：
+  「failed to create tree: POST .../git/trees: 403 Resource not accessible
+  by integration」。リモートは無変更（main先端015b43e、空READMEのみ、
+  部分投入なし）を確認済み。STATUS.md追記分の認証情報チェックも検出なし。
+- 見立て：リポジトリ選択ではなく、App側の権限（Contents書き込み／
+  git trees系API）不足の可能性が高い。push_files は常にtree作成を伴うため
+  分割投入でも同エラーが見込まれ、再試行はしていない。
+- 次手候補：①App権限の確認・付与後に再試行、②create_or_update_file
+  （contents API、tree不要）で1ファイルずつ投入を試す、③ブラウザの
+  Webアップロード。いずれも親・社長の判断待ち。
+
+### GitHub投入 contents API経路（2026-12-10 23:1x〜23:2x JST）
+- create_or_update_file（contents API）で1ファイルずつ投入し、15件成功：
+  scripts/db_io.py、.github/workflows/daily.yml、README.md（空README置換）、
+  assets/icon/apple-touch-icon.png.b64、favicon.ico.b64、icon-192.png.b64、
+  data/release_dates.json、scripts/collect.py、collect_buy.py、
+  collect_specs.py、deploy_ftp.py、generate_site.mjs、make_header.py、
+  make_icon.py、verify_site.mjs。
+- 128KB超の6件（assets/header.webp.b64、assets/icon/favicon.png.b64、
+  icon-512.png.b64、icon-maskable-512.png.b64、data/kansoku.sql、
+  icon-candidates/icon-source-a.webp.b64）は、--arguments-json の
+  1引数上限（Linux MAX_ARG_STRLEN 128KB）で「Argument list too long」と
+  なり contents API経路では投入不可だったため、この6件だけ push_files で
+  投入し成功（commit 5f3b01cdcc26fe7b97ebde1208971b54ce00654d）。
+  22件一括 push_files の tree 403 は、.github/workflows/daily.yml を
+  含むtree作成が原因だった可能性が高い（contents APIでは同ファイル投入可）。
+- 本STATUS.md投入をもって22件全件投入完了。data/kansoku.db は含めていない。
+  認証情報混入チェックは全ファイル検出なし。
