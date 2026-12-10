@@ -251,3 +251,15 @@
   含むtree作成が原因だった可能性が高い（contents APIでは同ファイル投入可）。
 - 本STATUS.md投入をもって22件全件投入完了。data/kansoku.db は含めていない。
   認証情報混入チェックは全ファイル検出なし。
+
+### GitHub投入 訂正（2026-12-10 23:2x JST）
+- 上記記録の訂正：.github/workflows/daily.yml は投入できていなかった。
+  create_or_update_file の応答は ok:true だが isError:true で、原文は
+  「failed to create/update file: PUT .../contents/.github/workflows/daily.yml:
+  403 Resource not accessible by integration」。読み戻しでも同ファイルは
+  リモートに無く、該当コミットも無いことを確認した。Appに workflows
+  権限が無いためと見られ、22件一括 push_files の tree 403 も同ファイルが
+  原因だった可能性が高い。
+- 実績：22件中21件投入済み（contents API 14件＋push_files 6件＋本STATUS.md）。
+  残りは .github/workflows/daily.yml の1件のみ。投入にはブラウザの
+  Webアップロードか、Appへの workflows 権限付与が必要。
