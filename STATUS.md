@@ -263,3 +263,52 @@
 - 実績：22件中21件投入済み（contents API 14件＋push_files 6件＋本STATUS.md）。
   残りは .github/workflows/daily.yml の1件のみ。投入にはブラウザの
   Webアップロードか、Appへの workflows 権限付与が必要。
+
+### 初回公開確認（2026-12-11 00:45 JST）
+- GitHub Actions daily-update 実行 #1（2026-12-10 23:21 JST手動開始、22分2秒）成功。
+  全ステップ成功（Fetch prices／Build site／Check generated pages／Deploy via FTP 含む）。
+  警告は Node.js 20 非推奨のみ。
+- 本番 https://pixel.kurousagi-investor.com/ ：SSL警告なし。トップ／ランキング
+  (/ranking/)／機種ページ (/pixel/pixel-10-pro/) 正常表示（2026-12-10価格）。
+- 広告タグ ca-pub-9549524315892885／スロット9533069498 をレンダリング後HTMLで確認。
+  ページ内スロットは unfilled で空白（3ページとも）。自動広告の全面広告（ビネット）は
+  実際に表示。参考：/ads.txt は500 Internal Server Error（要確認）。
+- スマホ幅（412px相当レンダリング＋狭幅表示）：トップ／ランキング／機種ページで
+  文字重なり・表のはみ出しなし。
+- Search Console（sc-domain:kurousagi-investor.com）：sitemap.xml を送信し
+  「成功しました」・検出685ページ。トップページは未登録だったため
+  インデックス登録をリクエストし受理（優先クロールキュー追加）。
+
+### ads.txt 500エラー修正（2026-12-11 00:53確認分）
+- 原因：Pixel生成器が ads.txt を出力していなかった（流用元モトローラも未出力。
+  ラブカ・ホロカは生成器出力あり）。本番にファイルが無く500を返していた。
+- 修正：scripts/generate_site.mjs の robots.txt 出力直後に ads.txt 出力を追加
+  （内容はラブカ・ホロカと同一：google.com, pub-9549524315892885, DIRECT,
+  f08c47fec0942fa0）。
+- ローカル生成検証：685ページ、リンク切れ0、dist/ads.txt 出力と内容を確認。
+  検証用distは片付け済み。
+- 横展開メモ：モトローラも ads.txt 未出力の可能性が高い（要確認・同修正）。
+  他サイト（アイカツ・ガンダム等）も生成器に ads.txt 出力が無いものがあるため、
+  全観測所で本番 /ads.txt の有無を点検すること。
+
+### ads.txt 修正の進捗・詰まり（2026-12-11 08:08 JST時点）
+- 修正自体は完了済み（生成器へ2行追加、ローカル生成685ページ・リンク切れ0・
+  dist/ads.txt 内容確認済み）。リモートとの差分が当該2行のみであることも確認済み。
+- 詰まり：GitHubコネクタ経由のpush（push-files／create_or_update_file とも）が
+  承認必須で、この実行文脈では承認カードを出せず policy_denied になる。
+  リモート main 先端は 0d6114b（2026-12-10 daily update）のままで未投入。
+  本番 https://pixel.kurousagi-investor.com/ads.txt は500のまま（2026-12-11朝確認）。
+- 次手：承認が通る文脈（メイン側）で scripts/generate_site.mjs と STATUS.md を
+  push → daily-update 手動実行 → 本番 /ads.txt 200確認。
+- 全サイト ads.txt 一括確認（2026-12-11朝）：
+  200＝ラブカ・ホロカ（内容も正しい）。
+  500＝アイカツ・アイプリ・シャドバ・MTG・モトローラ・ガンダム・Pixel。
+  403＝戸建て（kodate）。
+  生成器が ads.txt を出すのはラブカ・ホロカのみで、他は全て同欠陥。
+  全サイトへ同じ2行追加（robots.txt 出力直後）が必要。戸建ては生成器
+  （build_prod.py）側への追加が要る。
+
+### ads.txt 欠落修正（2026-12-11）
+- 本番 /ads.txt が500（生成器が ads.txt を出力していなかった）。ラブカ・ホロカのみ生成器出力ありで200、他観測所は全て同じ欠陥だった。
+- 修正：scripts/generate_site.mjs の robots.txt 出力直後に ads.txt 出力を追加（google.com, pub-9549524315892885, DIRECT, f08c47fec0942fa0）。
+- 公開完了条件に ads.txt 200確認を含める（再発防止）。
