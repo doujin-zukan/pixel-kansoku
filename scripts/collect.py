@@ -9,8 +9,9 @@
     埋め込み JSON 正規表現で抽出する（モトローラと同一手法）。
     Pixel は容量で価格が大きく変わるため、機種×容量グループで集計する。
 
-厳密フィルタ: 対象34機種（日本発売 Pixel 3以降）に model_key が一致し、
-非電話語を含まない商品だけを採用する。除外は理由別に数えて runs に残す。
+厳密フィルタ: 対象機種（日本発売 Pixel 3以降＋将来世代）に model_key が
+一致し、非電話語を含まない商品だけを採用する。除外は理由別件数に加え
+JAN・商品名まで runs に残す（無言で捨てない・2026-12-13 PDCA）。
 """
 import html as html_mod
 import json
@@ -160,7 +161,7 @@ TARGET_MODELS = [
     "google pixel 10", "google pixel 10 pro", "google pixel 10 pro xl",
     "google pixel 10 pro fold", "google pixel 10a",
     "google pixel 11", "google pixel 11 pro", "google pixel 11 pro xl",
-    "google pixel 11 pro fold",
+    "google pixel 11 pro fold", "google pixel 11a",
 ]
 TARGET_SET = set(TARGET_MODELS)
 
@@ -169,6 +170,29 @@ for _k in TARGET_MODELS:
     _m = re.search(r"pixel (\d+)", _k)
     _gen = _m.group(1) if _m else "7"  # Fold(初代) は 7 世代
     SERIES_OF[_k] = ("pixel" + _gen, "Google Pixel " + _gen)
+
+
+def series_of(key):
+    if key in SERIES_OF:
+        return SERIES_OF[key]
+    m = re.search(r"pixel (\d+)", key or "")
+    gen = m.group(1) if m else "7"
+    return ("pixel" + gen, "Google Pixel " + gen)
+
+
+def is_target_model(key):
+    """既知34機種＋将来世代（Pixel 12以降・11a等）を対象にする。
+
+    固定リストだけで弾くと新機種が無言で欠落する
+    （ラブカ LL! 同型・2026-12-13 PDCA）。
+    """
+    if not key:
+        return False
+    if key in TARGET_SET:
+        return True
+    m = re.match(r"google pixel (\d+)(a| pro| pro xl| pro fold| xl)?$",
+                 key)
+    return bool(m and int(m.group(1)) >= 11)
 
 
 def model_key(name):
@@ -278,7 +302,11 @@ def split_product_name(name):
     if cm:
         mcode = cm.group(1)
     else:
-        toks = re.findall(r"\b([A-Z][A-Z0-9-]{4,})\b", rest)
+        # "PIXEL7" のような機種名トークンを型番として拾わない
+        # （型番欄の誤表示・2026-12-13 PDCA）。数字を含む実型番のみ。
+        toks = [x for x in re.findall(r"\b([A-Z][A-Z0-9-]{4,})\b", rest)
+                if any(ch.isdigit() for ch in x)
+                and not re.match(r"PIXEL\d", x)]
         if toks:
             mcode = toks[-1]
     return carrier, storage, mcode
@@ -289,13 +317,16 @@ RAKUURU_PART = ("https://raku-uru.sofmap.com/search/contents/"
                 "product_list_part.aspx?gid=&pno=%d&keyword=%s"
                 "&product_type=ALL&dispcnt=24"
                 "&order_by=ORDERLY_DISPLAY_DESC&image=only")
-RAKUURU_KEYWORDS = ("Google Pixel", "Pixel 11", "Pixel 10", "Pixel 9",
-                    "Pixel 8", "Pixel 7", "Pixel 6", "Pixel 5", "Pixel 4",
-                    "Pixel 3")
+RAKUURU_KEYWORDS = ("Google Pixel", "Pixel 12", "Pixel 11a", "Pixel 11",
+                    "Pixel 10", "Pixel 9", "Pixel 8", "Pixel 7", "Pixel 6",
+                    "Pixel 5", "Pixel 4", "Pixel 3")
 
 
-def parse_rakuuru_page(h):
-    """商品ブロック [{jan, rsku, name, maker, release, image}] を返す。"""
+def parse_rakuuru_page(h, stats=None):
+    """商品ブロック [{jan, rsku, name, maker, release, image}] を返す。
+
+    パース失敗は無言で捨てず stats["dropped"] に JAN を集計する。
+    """
     out = []
     for m in re.finditer(
             r'product_detail\.aspx\?rsku=(\d+)&(?:amp;)?jan=(\d+)', h):
@@ -316,7 +347,11 @@ def parse_rakuuru_page(h):
     seen = {}
     for p in out:
         if p["name"]:
+            if len(p["jan"]) != 13 and stats is not None:
+                stats.setdefault("bad_jan", []).append(p["jan"])
             seen[p["jan"]] = p
+        elif stats is not None:
+            stats.setdefault("dropped", []).append(p["jan"])
     return list(seen.values())
 
 
@@ -329,7 +364,7 @@ def classify_product(p):
     key = model_key(p["name"])
     if key is None:
         return None, "no_model_match"
-    if key not in TARGET_SET:
+    if not is_target_model(key):
         return None, "non_target_model:%s" % key
     return key, None
 
@@ -339,6 +374,8 @@ def collect_master(conn, today):
     products = []
     fetched_pages = 0
     aborted = None
+    stats = {}
+    truncated = []
     for kw in RAKUURU_KEYWORDS:
         for pno in range(1, 16):
             url = RAKUURU_PART % (pno, urllib.parse.quote(kw))
@@ -351,19 +388,23 @@ def collect_master(conn, today):
                 print("rakuuru: kw=%r page %d FAILED %s" % (kw, pno, e),
                       flush=True)
                 break
-            page_products = parse_rakuuru_page(h)
+            page_products = parse_rakuuru_page(h, stats)
             fetched_pages += 1
             print("rakuuru: kw=%r page %d -> %d products"
                   % (kw, pno, len(page_products)), flush=True)
+            if pno == 15 and len(page_products) >= 24:
+                truncated.append(kw)
             if not page_products:
                 break
             products.extend(page_products)
             time.sleep(INTERVAL)
+            if len(page_products) < 24:
+                break  # 最終ページ（次ページは500になる）
         if aborted:
             break
     uniq = {p["jan"]: p for p in products}
     products = list(uniq.values())
-    phones, excluded = [], {}
+    phones, excluded, excluded_detail = [], {}, []
     for p in products:
         key, reason = classify_product(p)
         if key:
@@ -371,8 +412,22 @@ def collect_master(conn, today):
             phones.append(p)
         else:
             excluded[reason] = excluded.get(reason, 0) + 1
+            excluded_detail.append("%s:%s:%s"
+                                   % (reason, p["jan"], p["name"][:60]))
+    new_models = sorted({p["model_key"] for p in phones} - TARGET_SET)
+    if new_models:
+        print("WARN master: new models not in TARGET_MODELS: %s"
+              % ",".join(new_models), file=sys.stderr, flush=True)
     stored = 0
+    # 既存の発売日を保持してマージする（取得が途中で切れても消さない）
     release_dates = {}
+    _rel_path = os.path.join(BASE, "data", "release_dates.json")
+    if os.path.exists(_rel_path):
+        try:
+            with open(_rel_path, encoding="utf-8") as f:
+                release_dates = json.load(f)
+        except Exception:
+            release_dates = {}
     maker_carrier = {"SoftBank": "ソフトバンク", "au": "au",
                      "NTTドコモ": "NTTドコモ", "ワイモバイル": "ワイモバイル",
                      "GOOGLE(グーグル)": "SIMフリー"}
@@ -380,12 +435,15 @@ def collect_master(conn, today):
         carrier, storage, mcode = split_product_name(p["name"])
         if not carrier:
             carrier = maker_carrier.get(p["maker"], "")
-        series, series_name = SERIES_OF[p["model_key"]]
+        series, series_name = series_of(p["model_key"])
         conn.execute(
             "INSERT INTO cards (code, name, rarity, series, series_name,"
             " card_code, part, parallel, variant, first_seen, last_seen,"
             " image_url) VALUES (?, ?, NULL, ?, ?, ?, ?, 0, ?, ?, ?, ?)"
             " ON CONFLICT(code) DO UPDATE SET name=excluded.name,"
+            " series=excluded.series, series_name=excluded.series_name,"
+            " card_code=excluded.card_code, part=excluded.part,"
+            " variant=excluded.variant,"
             " last_seen=excluded.last_seen, image_url=excluded.image_url",
             (p["jan"], p["name"], series, series_name, mcode, carrier,
              storage, today, today, p["image"]))
@@ -407,8 +465,16 @@ def collect_master(conn, today):
                   sort_keys=True)
     excl_note = "; ".join("%s=%d" % (k, v)
                           for k, v in sorted(excluded.items()))
-    note = "phones=%d excluded=%d [%s]" % (
-        len(phones), sum(excluded.values()), excl_note)
+    note = ("phones=%d excluded=%d [%s] excluded_detail=[%s] "
+            "new_models=[%s] parse_dropped=%d [%s] bad_jan=%d [%s] "
+            "truncated_kw=[%s]"
+            % (len(phones), sum(excluded.values()), excl_note,
+               ";".join(excluded_detail[:20]), ",".join(new_models),
+               len(stats.get("dropped", [])),
+               ",".join(stats.get("dropped", [])[:20]),
+               len(stats.get("bad_jan", [])),
+               ",".join(stats.get("bad_jan", [])[:20]),
+               ",".join(truncated)))
     if aborted:
         note = "ABORTED %s / " % aborted + note
     record_run(conn, today, "master_rakuuru", len(products), stored, note)
@@ -512,14 +578,19 @@ def collect_furima(conn, today):
         print("furima: %r -> %d items" % (q, len(found)), flush=True)
         time.sleep(INTERVAL)
     group_prices = {g: [] for g in group_keys}
+    excl = {"small_price": 0, "accessory": 0, "no_model": 0,
+            "no_group": 0}
     for _id, (title, price) in all_items.items():
         if price < 3000:
+            excl["small_price"] += 1
             continue  # 本体ではあり得ない価格帯（小物・部品）を除外
         low = title.lower()
         if any(w in title or w in low for w in ACCESSORY_WORDS):
+            excl["accessory"] += 1
             continue
         tkey, tgb = title_model_storage(title)
         if not tkey:
+            excl["no_model"] += 1
             continue
         owner = None
         for g in match_order:
@@ -532,6 +603,8 @@ def collect_furima(conn, today):
             break
         if owner:
             group_prices[owner].append(price)
+        else:
+            excl["no_group"] += 1
     stored_cards = 0
     empty_groups = []
     for g in group_keys:
@@ -558,9 +631,9 @@ def collect_furima(conn, today):
               % (query_name(g[0], g[1]), len(sel), median, len(codes)),
               flush=True)
     conn.commit()
-    note = ("groups=%d empty=%d failed_queries=%d [%s]"
+    note = ("groups=%d empty=%d failed_queries=%d [%s] excl=%s"
             % (len(group_keys), len(empty_groups), len(failed_queries),
-               ",".join(failed_queries[:10])))
+               ",".join(failed_queries[:10]), excl))
     if aborted:
         note = "ABORTED %s / " % aborted + note
     record_run(conn, today, "furima", len(all_items), stored_cards, note)

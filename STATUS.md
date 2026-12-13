@@ -349,3 +349,8 @@
 - 複合キー同定：JAN＝機種名+型番+キャリア+色/容量。取得元URLのstemが自分のJAN、またはstemのJANの機種（model_key）が一致する場合のみ採用。別機種44件（例 Pixel 10 Pro Foldに11 Pro画像）＋同定不能6件の計50件は載せず未取得に倒した。同一画像の兄弟機種共用（Pro/XL等29件）は出典の正規仕様として保存。altは「機種名 画像」「機種名 型番 画像」。
 - ローカル実測：377件自前化（合計約2.4MB、全件250x250）、生成686ページ・外部画像参照0・alt空欄0・画像リンク切れ0・verify ALL PASS。トップ34機種全て自前画像。
 - 本番反映はdaily-update手動実行（dispatch）が必要。初回実行でActionsが377件取得・commitし、生成・FTPまで同runで反映される想定。
+
+## 2026-12-13 型番パース失敗・収録漏れ横展開チェック（ラブカBP8 LLE欠落のPDCA）
+- 実測: ラクウル現行636件→電話551件（34機種）＝DB551件、差分0件。除外85件の中身を全件確認: watch35・buds14・tablet5・no_model_match31（テレビチューナー/CD/フィギュア等）で電話の欠落なし。GA109 PIXEL11F) は商品名自体の表記で、card_code=GA109・機種同定は正常（連結異常なし）。
+- 見つけた同型リスク: ①TARGET固定リストでPixel 11a/12以降がnon_target除外（合成テストで再現）②除外が理由別件数のみでJAN・商品名無記録 ③Google Pixelキーワード15ページ満杯打ち切り無警告 ④型番フォールバックがPIXEL7等24件を型番として誤抽出 ⑤ON CONFLICTがseries/card_code等を更新しない ⑥買取未照合・フリマ/販売除外が無記録 ⑦release_dates上書きで取得失敗時に発売日が消える。
+- 修正: 11a追加＋将来世代（11以降の新バリアント・12以降）自動収録＋new_models警告、除外詳細（JAN・商品名）・parse_dropped・truncated_kwをrunsへ、検索キーワードにPixel 12/11a追加、PIXEL*トークンを型番にしない、ON CONFLICT全項目更新、発売日マージ保持、買取Matcher未照合記録、フリマ/販売除外集計。生成685ページ・34機種・551JAN・verify ALL PASS、site-build削除済み。
