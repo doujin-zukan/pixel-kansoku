@@ -501,7 +501,6 @@ const SISTER_SITES = [
   { key: "motorola", name: "モトローラ買取＆販売価格観測所", url: "https://motorola.kurousagi-investor.com/" },
   { key: "gundam", name: "ガンダムカード買取＆販売価格観測所", url: "https://gundam.kurousagi-investor.com/" },
   { key: "pixel", name: "Google Pixel買取＆販売価格観測所", url: "https://pixel.kurousagi-investor.com/" },
-  { key: "xperia", name: "Xperia買取＆販売価格観測所", url: "https://xperia.kurousagi-investor.com/" },
   { key: "digimon", name: "デジモンカード買取＆販売価格観測所", url: "https://digimon.kurousagi-investor.com/" },
   { key: "honke", name: "黒うさぎの秘密のアトリエ", url: "https://kurousagi-investor.com/" },
   { key: "poikatsu", name: "ポイ活ラボ", url: "https://poikatsu-lab.blog/" },
@@ -756,7 +755,7 @@ function layout({ title, desc, path: p, body, active = "" }) {
 <meta property="og:site_name" content="${esc(SITE)}">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"${esc(SITE)}","url":"${ORIGIN}/"}</script>
 <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
-<link rel="preload" as="image" href="/assets/header.webp" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/header.webp" imagesrcset="/assets/header-800.webp 800w, /assets/header-1200.webp 1200w, /assets/header-1600.webp 1600w, /assets/header.webp 2240w" imagesizes="(max-width: 1600px) 100vw, 1600px" fetchpriority="high">
 <link rel="stylesheet" href="/style.css?v=${CSS_V}">
 ${HAS_ICON ? `<link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="any">
 <link rel="icon" type="image/png" href="/favicon.png?v=${ICON_V}">
@@ -765,7 +764,7 @@ ${HAS_ICON ? `<link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="any">
 <meta name="theme-color" content="#1a73e8">
 ${ADSENSE_CODE ? ADSENSE_CODE + "\n" : ""}</head>
 <body>
-<header>${HAS_HEADER ? `<div class="hero"><a href="/"><img src="/assets/header.webp" alt="${SITE}" fetchpriority="high" decoding="async"></a></div>` : ""}<div class="header-inner">
+<header>${HAS_HEADER ? `<div class="hero"><a href="/"><img src="/assets/header.webp" srcset="/assets/header-800.webp 800w, /assets/header-1200.webp 1200w, /assets/header-1600.webp 1600w, /assets/header.webp 2240w" sizes="(max-width: 1600px) 100vw, 1600px" width="2240" height="1120" alt="${SITE}" fetchpriority="high" decoding="async"></a></div>` : ""}<div class="header-inner">
 <div class="site-title"><a href="/">Google Pixel<span class="accent">買取＆販売価格</span>観測所</a></div>
 <button class="menu-btn" id="menu-btn" type="button" aria-label="メニューを開く" aria-expanded="false" aria-controls="main-nav">☰</button>
 <nav class="main" id="main-nav">${nav.main}</nav>
@@ -1153,7 +1152,7 @@ ${janRows(g.jans, m)}
     const body = `${crumbs([["/", "TOP"], ["/pixel/", "機種一覧"], [`/pixel/${m.slug}/`, m.name], [`/pixel/${m.slug}/${storageSlug(j.storage)}/`, j.storage || "標準"], [null, label]])}
 <h1>${esc(m.name)} ${esc(label)}</h1>
 <p>${c.part ? `<span class="chip">${esc(c.part)}</span>` : ""}${j.storage ? `<span class="chip">${esc(j.storage)}</span>` : ""}${color ? `<span class="chip">${esc(color)}</span>` : ""}<span class="chip">JAN ${esc(c.code)}</span>${RELEASE[c.code] ? `<span class="chip">発売日 ${esc(RELEASE[c.code].replaceAll("-", "/"))}</span>` : ""}</p>
-${(() => { const src = imgSrcFor(c) || modelImgSrc(m); return src ? `<p><img src="${esc(src)}" alt="${esc(m.name)} ${esc(label)} 画像" width="120" height="120" style="object-fit:contain" loading="lazy" decoding="async"></p>` : ""; })()}
+${(() => { const src = imgSrcFor(c) || modelImgSrc(m); return src ? `<p><img src="${esc(src)}" alt="${esc(m.name)} ${esc(label)} 画像" width="120" height="120" style="object-fit:contain" fetchpriority="high" decoding="async"></p>` : ""; })()}
 <p>${pfButton(c.code, `${m.name} ${label}`, j.furima?.min ?? null, janShopPrices(j, "new", latestDataDate).filter((r) => r.fresh)[0]?.price ?? null, `/pixel/${m.slug}/${c.code}/`)}</p>
 <h2>買取価格（新品・未開封・未使用）</h2>
 ${newRows ? `<table><tr><th>業者</th><th class="num">買取価格（上限）</th><th>取得日</th></tr>${newRows}</table>` : ""}
@@ -1340,6 +1339,27 @@ for (const m of modelList) {
       .map((s) => [s.date, s.max?.price ?? null]),
   };
 }
+
+// 人気の組み合わせ（静的ページ用）：新しい順の上位機種同士、近い世代を中心に
+const comparePairs = [];
+{
+  const top = modelList.slice(0, 12);
+  const seen = new Set();
+  for (let i = 0; i < top.length; i++) {
+    for (let j = i + 1; j < Math.min(top.length, i + 4); j++) {
+      const key = top[i].slug + "-vs-" + top[j].slug;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      comparePairs.push([top[i], top[j]]);
+    }
+  }
+}
+const pairUrl = (a, b) => `/compare/${a.slug}-vs-${b.slug}/`;
+const popularPairLinks = `<h2>人気の2台比較</h2><ul>` +
+  comparePairs.map(([a, b]) =>
+    `<li><a href="${pairUrl(a, b)}">${esc(a.name)} vs ${esc(b.name)} のスペック・買取価格比較</a></li>`).join("") +
+  `</ul>`;
+
 {
   const options = modelList.map((m) =>
     `<option value="${m.slug}">${esc(m.name)}</option>`).join("");
@@ -1351,6 +1371,7 @@ for (const m of modelList) {
 <label>機種B <select id="sel-b">${options}</select></label>
 </div>
 <div id="cmp-out"></div>
+${popularPairLinks}
 <script>
 var DATA = ${dataJson};
 var selA = document.getElementById("sel-a");
@@ -1453,6 +1474,62 @@ render();
 </script>`;
   page("compare/index.html", "/compare/", "2台スペック比較",
     "Google Pixelの2機種をスペックと買取価格・フリマ相場で比較。",
+    body, { active: "compare" });
+}
+
+// ---------- 人気の組み合わせ比較（静的ページ） ----------
+for (const [ma, mb] of comparePairs) {
+  const a = compareData[ma.slug], b = compareData[mb.slug];
+  const srow = (label, va, vb) =>
+    (va == null || va === "") && (vb == null || vb === "") ? "" :
+    `<tr><th>${label}</th><td>${va == null || va === "" ? "—" : esc(String(va))}</td><td>${vb == null || vb === "" ? "—" : esc(String(vb))}</td></tr>`;
+  const nrow = (label, va, vb, fmt) =>
+    va == null && vb == null ? "" :
+    `<tr><th>${label}</th><td>${va == null ? "—" : fmt(va)}</td><td>${vb == null ? "—" : fmt(vb)}</td></tr>`;
+  const facts = [];
+  if (a.weightG && b.weightG && a.weightG !== b.weightG)
+    facts.push(`重さは${a.weightG < b.weightG ? a.name : b.name}の方が約${Math.abs(a.weightG - b.weightG)}g軽くなっています`);
+  if (a.battery && b.battery && a.battery !== b.battery)
+    facts.push(`バッテリー容量は${a.battery > b.battery ? a.name : b.name}が${Math.abs(a.battery - b.battery).toLocaleString("ja-JP")}mAh多くなっています`);
+  if (a.gbMulti && b.gbMulti && a.gbMulti !== b.gbMulti)
+    facts.push(`CPU性能（Geekbench 6 マルチ）は${a.gbMulti > b.gbMulti ? a.name : b.name}が上です`);
+  if (a.buyNew != null && b.buyNew != null && a.buyNew !== b.buyNew)
+    facts.push(`買取最高値（新品・未使用）は${a.buyNew > b.buyNew ? a.name : b.name}が${yen(Math.abs(a.buyNew - b.buyNew))}高くなっています`);
+  const related = comparePairs
+    .filter(([x, y]) => (x.slug === ma.slug || y.slug === ma.slug || x.slug === mb.slug || y.slug === mb.slug)
+      && !(x.slug === ma.slug && y.slug === mb.slug))
+    .slice(0, 8)
+    .map(([x, y]) => `<li><a href="${pairUrl(x, y)}">${esc(x.name)} vs ${esc(y.name)}</a></li>`).join("");
+  const body = `${crumbs([["/", "TOP"], ["/compare/", "2台比較"], [null, `${a.name} vs ${b.name}`]])}
+<h1>${esc(a.name)} vs ${esc(b.name)} スペック・買取価格比較</h1>
+<p>${esc(a.name)}と${esc(b.name)}の重さ・バッテリー・CPU性能などのスペックと、買取価格・フリマ相場を並べて比較しています。${facts.length ? esc(facts.join("。") + "。") : ""}</p>
+<h2>スペックの比較</h2>
+<table><tr><th></th><th><a href="/pixel/${ma.slug}/">${esc(a.name)}</a></th><th><a href="/pixel/${mb.slug}/">${esc(b.name)}</a></th></tr>
+${nrow("重さ", a.weightG, b.weightG, (v) => `約${v}g`)}
+${nrow("バッテリー容量", a.battery, b.battery, (v) => `${v.toLocaleString("ja-JP")}mAh`)}
+${srow("CPU（SoC）", a.chip, b.chip)}
+${nrow("CPU性能 Geekbench 6 シングル（SoC平均）", a.gbSingle, b.gbSingle, (v) => v.toLocaleString("ja-JP"))}
+${nrow("CPU性能 Geekbench 6 マルチ（SoC平均）", a.gbMulti, b.gbMulti, (v) => v.toLocaleString("ja-JP"))}
+${srow("画面", a.display, b.display)}
+${srow("メモリ（RAM）", a.ram, b.ram)}
+${srow("ストレージ", a.storage, b.storage)}
+${srow("カメラ", a.camera, b.camera)}
+${srow("防水・防塵", a.ip, b.ip)}
+${srow("発売日", a.release, b.release)}
+${nrow("発売時価格", a.launchPrice, b.launchPrice, (v) => yen(v))}
+</table>
+<h2>価格の比較</h2>
+<table><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr>
+${nrow("買取最高値（新品・未使用）", a.buyNew, b.buyNew, (v) => yen(v))}
+${nrow("買取最高値（中古）", a.buyUsed, b.buyUsed, (v) => yen(v))}
+${nrow("フリマ相場（中央値）", a.furima, b.furima, (v) => yen(v))}
+${nrow("買取率", a.rate, b.rate, (v) => `${v}%`)}
+</table>
+<p>価格は毎日記録しています。各機種の店別買取価格・販売価格と推移は、<a href="/pixel/${ma.slug}/">${esc(a.name)}の機種ページ</a>と<a href="/pixel/${mb.slug}/">${esc(b.name)}の機種ページ</a>で確認できます。別の組み合わせは<a href="/compare/">2台比較</a>で選べます。</p>
+${related ? `<h2>関連する2台比較</h2><ul>${related}</ul>` : ""}`;
+  page(`compare/${ma.slug}-vs-${mb.slug}/index.html`, pairUrl(ma, mb),
+    `${a.name} vs ${b.name} スペック・買取価格比較`,
+    `${a.name}と${b.name}の重さ・バッテリー・CPU性能・買取価格・フリマ相場を比較。どちらが軽いか、バッテリーと性能の差、買取最高値の差が分かります。`,
     body, { active: "compare" });
 }
 
@@ -1605,6 +1682,11 @@ if (fs.existsSync(HEADER_B64)) {
   fs.mkdirSync(dst, { recursive: true });
   fs.writeFileSync(path.join(dst, "header.webp"),
     Buffer.from(fs.readFileSync(HEADER_B64, "utf8").replace(/\s+/g, ""), "base64"));
+  for (const w of [800, 1200, 1600]) {
+    const vf = path.join(BASE, "assets", `header-${w}.webp.b64`);
+    if (fs.existsSync(vf)) fs.writeFileSync(path.join(dst, `header-${w}.webp`),
+      Buffer.from(fs.readFileSync(vf, "utf8").replace(/\s+/g, ""), "base64"));
+  }
 }
 const ICON_SRC = path.join(BASE, "assets", "icon");
 if (fs.existsSync(ICON_SRC)) {
@@ -1638,7 +1720,18 @@ writePage("ads.txt",
 // 存在しないURLが500になる問題の修正（2026-12-11品質チェックで発見、全サイト共通）。
 // ルートに ErrorDocument が無いと Xserver 側で 500 になるため、生成した
 // 404.html を明示的に紐付ける。
+// PDCA 2026-12-14 GSC通知対応：親ディレクトリ（/card/等）にindexが無く403になっていた。
+// .htaccessの301が本線、index.htmlは301が効かない環境向けフォールバック（サイトマップには入れない）。
+for (const [dir, target, label] of [["shop","/shops/","買取ショップ一覧"]]) {
+  writePage(`${dir}/index.html`, `<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>${label} | ${SITE}</title>
+<link rel="canonical" href="${ORIGIN}${target}">
+<meta http-equiv="refresh" content="0; url=${target}">
+</head><body><p><a href="${target}">${label}へ移動します</a></p></body></html>`);
+}
 writePage(".htaccess", "ErrorDocument 404 /404.html\n" +
+  "RedirectMatch 301 ^/shop/?$ /shops/\n" +
   "<IfModule mod_headers.c>\n" +
   "  <FilesMatch \"\\.webp$\">\n" +
   "    Header set Cache-Control \"public, max-age=604800\"\n" +
