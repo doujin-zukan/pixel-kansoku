@@ -497,7 +497,6 @@ const SISTER_SITES = [
   { key: "horoka", name: "ホロカ買取＆販売価格観測所", url: "https://horoka.kurousagi-investor.com/" },
   { key: "aikatsu", name: "アイカツカード買取＆相場観測所", url: "https://aikatsu.kurousagi-investor.com/" },
   { key: "aipri", name: "アイプリカード買取＆相場観測所", url: "https://aipri.kurousagi-investor.com/" },
-  { key: "shadoba", name: "シャドバ買取＆相場観測所", url: "https://shadoba.kurousagi-investor.com/" },
   { key: "motorola", name: "モトローラ買取＆販売価格観測所", url: "https://motorola.kurousagi-investor.com/" },
   { key: "gundam", name: "ガンダムカード買取＆販売価格観測所", url: "https://gundam.kurousagi-investor.com/" },
   { key: "pixel", name: "Google Pixel買取＆販売価格観測所", url: "https://pixel.kurousagi-investor.com/" },
