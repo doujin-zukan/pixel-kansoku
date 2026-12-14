@@ -772,6 +772,7 @@ ${ADSENSE_CODE ? ADSENSE_CODE + "\n" : ""}</head>
 ${adSlotDiv("top")}${bodyWithMidAd(body)}
 ${adSlotDiv("bottom")}</main>
 <footer><div class="inner">
+${p === "/" ? `<p>運営者のブログ：<a href="https://kurousagi-investor.com/">黒うさぎの秘密のアトリエ</a></p>` : ""}
 </div></footer>
 <nav class="bottom-nav">${nav.bottom}</nav>
 <script src="/assets/app.js?v=${APP_V}"></script>
