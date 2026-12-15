@@ -19,6 +19,14 @@ site-build/dist/ の中身を、FTPアカウントの接続先
 - 全ファイル成功でなくても、成功分はマニフェストに保存してから
   終了コード1で失敗を伝える。
 
+堅牢化 (2026-12-12、daily-update 失敗を受けて):
+- 並列アップロードで失敗したファイルは、直列・新規接続・長めの
+  バックオフで救済パスを1回回す (同時接続数制限や一時的な接続断で
+  ジョブ全体を落とさない)。救済でも失敗したものだけを失敗とする。
+- 削除対象がリモートに既に無い場合 (550) は「消えている＝目的達成」
+  として成功扱いにする。従来はマニフェストに残り続け、毎回同じ
+  削除で失敗し続ける状態になり得た。削除も接続を張り直して再試行する。
+
 接続情報は環境変数 FTP_HOST / FTP_USER / FTP_PASSWORD
 (GitHub Actions Secrets) から読む。任意で FTP_REMOTE_DIR
 (既定 "." = 接続先直下)、FTP_TLS=0 で平文FTPに切替。
@@ -89,9 +97,11 @@ class FtpClient:
         self.password = password
         self.use_tls = use_tls
         self.ftp = None
+        self.cwd_done = False
 
     def connect(self):
         self.close()
+        self.cwd_done = False
         if self.use_tls:
             ftp = ftplib.FTP_TLS(self.host, timeout=60)
         else:
@@ -109,6 +119,7 @@ class FtpClient:
         return self.ftp
 
     def close(self):
+        self.cwd_done = False
         if self.ftp is not None:
             try:
                 self.ftp.quit()
@@ -118,6 +129,24 @@ class FtpClient:
                 except Exception:
                     pass
             self.ftp = None
+
+
+def ensure_cwd(client, remote_dir):
+    """接続ごとに1回だけ remote_dir へ移動する。
+
+    毎ファイル cwd すると、2件目以降は移動先の中で同名ディレクトリを
+    作って入れ子へ送ってしまうため、接続単位で実施済みを覚える。
+    """
+    ftp = client.get()
+    if remote_dir in ("", ".") or client.cwd_done:
+        return ftp
+    try:
+        ftp.cwd(remote_dir)
+    except ftplib.error_perm:
+        ensure_remote_dir(ftp, remote_dir)
+        ftp.cwd(remote_dir)
+    client.cwd_done = True
+    return ftp
 
 
 def ensure_remote_dir(ftp, remote_dir):
@@ -146,6 +175,13 @@ def main():
     manifest = load_manifest()
     to_upload = sorted(p for p, h in local.items()
                        if manifest.get(p) != h)
+    # PDCA 2026-12-15: manifestと本番実物のズレで旧版が残る事故
+    # （デジモンXperiaリンク残存・404修正未反映）防止のため、
+    # トップと.htaccessは毎回必ずアップロードする。
+    for p in ("index.html", ".htaccess"):
+        if p in local and p not in to_upload:
+            to_upload.append(p)
+    to_upload.sort()
     to_delete = sorted(p for p in manifest
                        if p not in local and p not in PROTECTED)
     print("deploy: local=%d upload=%d delete=%d"
@@ -223,19 +259,16 @@ def main():
             thread_local.client = client
         return client
 
-    def upload_one(rel):
+    def upload_one(rel, client=None, attempts=None, backoff=2):
         digest = local[rel]
-        client = worker_client()
+        if client is None:
+            client = worker_client()
+        if attempts is None:
+            attempts = retries
         last_err = None
-        for attempt in range(1, retries + 1):
+        for attempt in range(1, attempts + 1):
             try:
-                ftp = client.get()
-                if remote_dir not in ("", "."):
-                    try:
-                        ftp.cwd(remote_dir)
-                    except ftplib.error_perm:
-                        ensure_remote_dir(ftp, remote_dir)
-                        ftp.cwd(remote_dir)
+                ftp = ensure_cwd(client, remote_dir)
                 with open(os.path.join(DIST, rel), "rb") as f:
                     ftp.storbinary("STOR " + rel, f, blocksize=65536)
                 note_success(rel, digest)
@@ -243,8 +276,8 @@ def main():
             except Exception as e:  # 接続断・タイムアウト等は張り直す
                 last_err = e
                 client.close()
-                if attempt < retries:
-                    time.sleep(min(2 * attempt, 10))
+                if attempt < attempts:
+                    time.sleep(min(backoff * attempt, 30))
         return (rel, last_err)
 
     failures = []
@@ -255,25 +288,59 @@ def main():
                 result = fut.result()
                 if result is not None:
                     failures.append(result)
-                    print("deploy: FAILED %s (%s)" % result,
-                          file=sys.stderr, flush=True)
+                    print("deploy: FAILED %s (%s); will retry serially"
+                          % result, file=sys.stderr, flush=True)
         # スレッドローカルの接続はプール終了時に破棄されるため、
         # 明示的な後片付けは不要 (プロセス終了で閉じる)。
 
-    # 削除は直列で十分 (通常は少数)。
+    # 救済パス: 並列で失敗した分を直列・新規接続・長めのバックオフで
+    # 再試行する。同時接続数制限や一時的な接続断はここで吸収する。
+    if failures:
+        print("deploy: serial rescue pass for %d file(s)"
+              % len(failures), flush=True)
+        rescue_client = FtpClient(host, user, password, use_tls)
+        still_failed = []
+        try:
+            for rel, _err in failures:
+                result = upload_one(rel, client=rescue_client,
+                                    attempts=retries + 2, backoff=5)
+                if result is not None:
+                    still_failed.append(result)
+                    print("deploy: FAILED after rescue %s (%s)" % result,
+                          file=sys.stderr, flush=True)
+        finally:
+            rescue_client.close()
+        failures = still_failed
+
+    # 削除は直列で十分 (通常は少数)。既に無い (550) は目的達成として
+    # 成功扱いにする (マニフェストに残って毎回失敗し続けるのを防ぐ)。
     if to_delete:
         client = FtpClient(host, user, password, use_tls)
         try:
-            ftp = client.connect()
-            if remote_dir not in ("", "."):
-                ftp.cwd(remote_dir)
             for rel in to_delete:
-                try:
-                    ftp.delete(rel)
+                last_err = None
+                for attempt in range(1, retries + 1):
+                    try:
+                        ftp = ensure_cwd(client, remote_dir)
+                        ftp.delete(rel)
+                        last_err = None
+                        break
+                    except ftplib.error_perm as e:
+                        if str(e).startswith("550"):
+                            last_err = None
+                            break
+                        last_err = e
+                        client.close()
+                    except Exception as e:
+                        last_err = e
+                        client.close()
+                    if attempt < retries:
+                        time.sleep(min(2 * attempt, 10))
+                if last_err is None:
                     note_success(rel, None)
-                except ftplib.error_perm as e:
-                    failures.append((rel, e))
-                    print("deploy: delete failed %s (%s)" % (rel, e),
+                else:
+                    failures.append((rel, last_err))
+                    print("deploy: delete failed %s (%s)" % (rel, last_err),
                           file=sys.stderr, flush=True)
         finally:
             client.close()
