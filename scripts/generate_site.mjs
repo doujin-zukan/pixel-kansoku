@@ -360,7 +360,7 @@ function groupFurima(janList) {
   if (!withF.length) return null;
   const med = median(withF.map((j) => j.furima.median));
   const mins = withF.map((j) => j.furima.min)
-    .filter((v) => v != null && (med == null || v >= med * 0.35));
+    .filter((v) => v != null && v > 0 && (med == null || v >= med * 0.35));
   return {
     median: med,
     mean: Math.round(withF.reduce((a, j) => a + (j.furima.mean || 0), 0)
@@ -379,12 +379,12 @@ function groupSale(janList) {
     const vals = [];
     for (const j of janList) {
       const r = src.key === "furima" ? j.furima : (j.sale || {})[src.key];
-      if (r && r.count > 0 && r.min != null) vals.push(r);
+      if (r && r.count > 0 && r.min != null && r.min > 0) vals.push(r);
     }
     if (!vals.length) continue;
     const med = median(vals.map((v) => v.median));
     const mins = vals.map((v) => v.min)
-      .filter((v) => v != null && (med == null || v >= med * 0.35));
+      .filter((v) => v != null && v > 0 && (med == null || v >= med * 0.35));
     rows.push({
       key: src.key, name: src.name,
       url: (vals.find((v) => v.url) || {}).url || src.url,
